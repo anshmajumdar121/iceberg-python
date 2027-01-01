@@ -629,6 +629,18 @@ def test_inspect_entries_and_partitions_on_table_without_snapshots(catalog: InMe
             getattr(tbl.inspect, method)(snapshot_id=0)
 
 
+def test_inspect_entries_data_file_includes_spec_id(catalog: InMemoryCatalog) -> None:
+    tbl = catalog.create_table("default.entries_spec_id", Schema(NestedField(1, "p", StringType(), required=False)))
+    tbl.append(pa.table({"p": ["a", "b"]}))
+    with tbl.update_spec() as update:
+        update.add_identity("p")
+    tbl.append(pa.table({"p": ["c"]}))
+
+    entries = tbl.inspect.entries()
+    assert entries.schema.field("data_file").type.field("spec_id").type == pa.int32()
+    assert sorted(f["spec_id"] for f in entries.to_pydict()["data_file"]) == sorted(tbl.inspect.files().to_pydict()["spec_id"])
+
+
 def test_inspect_manifests_by_snapshot_id(catalog: InMemoryCatalog) -> None:
     tbl = catalog.create_table("default.manifests_by_snapshot", Schema(NestedField(1, "x", LongType(), required=False)))
 
